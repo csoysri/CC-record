@@ -9,15 +9,16 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 from google import genai
 
-TARGET_URL = "https://cdn-fr1-eu.lncoperations.ee/hls/cnbc_live/index.m3u8" 
+TARGET_URL = "https://cdn-fr1-eu.lncoperations.ee/hls/cnbc_live/index.m3u8"
 
 # 🛠️ ตั้งเวลา: อัด 3 ชั่วโมง (10800 วินาที) / ตัดท่อนละ 7 นาที (420 วินาที)
-RECORD_DURATION = 10800  
+RECORD_DURATION = 10800
 SEGMENT_DURATION = 420
 
-# 🔑 ดึง Key จาก GitHub Secret อัตโนมัติ
+# 🔑 ดึง Key จาก Environment / GitHub Secret อัตโนมัติ
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
 
 def record_stream(output_filename, duration):
     """บันทึกเสียงสดจาก CNBC เป็นไฟล์ .mp3"""
@@ -51,10 +52,11 @@ def record_stream(output_filename, duration):
 
     return os.path.exists(output_filename) and os.path.getsize(output_filename) > 0
 
+
 def split_audio(input_file, date_prefix, folder_name, segment_time=420):
     """ตัดแบ่งไฟล์เสียง .mp3 พร้อมจัดเรียง timestamp รอยต่อให้สะอาด"""
     print(f"\n✂️ กำลังตัดแบ่งไฟล์ '{input_file}' เป็นท่อนละ {segment_time} วินาที...")
-    
+
     output_pattern = os.path.join(folder_name, f"part_{date_prefix}_%03d.mp3")
 
     cmd = [
@@ -67,10 +69,11 @@ def split_audio(input_file, date_prefix, folder_name, segment_time=420):
         os.path.abspath(output_pattern)
     ]
     subprocess.run(cmd, check=True)
-    
+
     segments = sorted(glob.glob(os.path.join(folder_name, f"part_{date_prefix}_*.mp3")))
     print(f"🎉 ตัดไฟล์สำเร็จ! ได้ทั้งหมด {len(segments)} ไฟล์\n")
     return segments
+
 
 def transcribe_and_translate(audio_path, max_retries=3):
     """ส่งไฟล์เสียงไปแปลไทยด้วย Gemini พร้อมควบคุมอาการหลอน/พูดซ้ำ"""
@@ -86,14 +89,14 @@ def transcribe_and_translate(audio_path, max_retries=3):
 
             prompt = """
             คำสั่งสำคัญที่สุด: ผลลัพธ์ของคุณต้องเป็น "ภาษาไทยล้วน 100%" เท่านั้น
-            1. ฟังเสียงพูดภาษาอังกฤษทั้งหมด แล้วแปลบทพูดทุกประโยคออกมาเป็นภาษาไทยโดยตรง
-            2. ห้ามพิมพ์ภาษาอังกฤษต้นฉบับออกมาเด็ดขาด
-            3. ห้ามทำรูปแบบประโยคภาษาอังกฤษสลับกับภาษาไทย (Bilingual)
-            4. แปลถ่ายทอดเนื้อหาคำพูดและบทวิเคราะห์ให้ครบถ้วนทุกประโยคตั้งแต่ต้นจนจบ
-            5. ไม่ต้องใส่ตัวเลขเวลา (Timestamp)
-            6. ให้ส่งออกเฉพาะข้อความภาษาไทยที่อ่านได้อย่างต่อเนื่อง สละสลวย เท่านั้น
-            7. กฎเหล็กป้องกันอาการวนลูป: หากไฟล์เสียงช่วงใดมีเฉพาะเสียงดนตรี ดนตรีคั่นรายการ หรือเป็นความเงียบโดยไม่มีเสียงคนพูด ให้ข้ามไป ห้ามแต่งเรื่อง ห้ามเดาข้อความ และห้ามทวนประโยคเดิมซ้ำโดยเด็ดขาด
-            8. หากทั้งไฟล์ไม่มีเสียงพูดเลย ให้ตอบกลับมาเพียงสั้นๆ ว่า "ไม่มีเสียงบรรยายข่าว"
+1. ฟังเสียงพูดภาษาอังกฤษทั้งหมด แล้วแปลบทพูดทุกประโยคออกมาเป็นภาษาไทยโดยตรง
+2. ห้ามพิมพ์ภาษาอังกฤษต้นฉบับออกมาเด็ดขาด
+3. ห้ามทำรูปแบบประโยคภาษาอังกฤษสลับกับภาษาไทย (Bilingual)
+4. แปลถ่ายทอดเนื้อหาคำพูดและบทวิเคราะห์ให้ครบถ้วนทุกประโยคตั้งแต่ต้นจนจบ
+5. ไม่ต้องใส่ตัวเลขเวลา (Timestamp)
+6. ให้ส่งออกเฉพาะข้อความภาษาไทยที่อ่านได้อย่างต่อเนื่อง สละสลวย เท่านั้น
+7. กฎเหล็กป้องกันอาการวนลูป: หากไฟล์เสียงช่วงใดมีเฉพาะเสียงดนตรี ดนตรีคั่นรายการ หรือเป็นความเงียบโดยไม่มีเสียงคนพูด ให้ข้ามไป ห้ามแต่งเรื่อง ห้ามเดาข้อความ และห้ามทวนประโยคเดิมซ้ำโดยเด็ดขาด
+8. หากทั้งไฟล์ไม่มีเสียงพูดเลย ให้ตอบกลับมาเพียงสั้นๆ ว่า "ไม่มีเสียงบรรยายข่าว"
             """
 
             response = client.models.generate_content(
@@ -103,11 +106,10 @@ def transcribe_and_translate(audio_path, max_retries=3):
 
             client.files.delete(name=audio_file.name)
             text_result = response.text.strip() if response.text else ""
-            
-            # กรองท่อนที่ไม่มีเสียงพูดออก ไม่ต้องส่งไปสังเคราะห์เสียงอ่าน
+
             if "ไม่มีเสียงบรรยายข่าว" in text_result:
                 return None
-                
+
             return text_result
 
         except Exception as e:
@@ -116,6 +118,7 @@ def transcribe_and_translate(audio_path, max_retries=3):
                 time.sleep(attempt * 5)
             else:
                 return None
+
 
 async def text_to_speech_thai(text, output_audio_path):
     """สร้างไฟล์เสียงอ่านข่าวไทย"""
@@ -127,6 +130,7 @@ async def text_to_speech_thai(text, output_audio_path):
         print(f"  ✅ บันทึกเสียงพากย์ไทยสำเร็จ!")
     except Exception as e:
         print(f"  ❌ สังเคราะห์เสียงอ่านข่าวล้มเหลว: {e}")
+
 
 def process_single_file(seg_path, current_idx, total_files):
     print(f"==================================================")
@@ -146,11 +150,12 @@ def process_single_file(seg_path, current_idx, total_files):
     tts_filename = seg_path.replace(".mp3", "_อ่านข่าวไทย.mp3")
     asyncio.run(text_to_speech_thai(th_text, tts_filename))
     print(f"🎉 เสร็จสิ้นขั้นตอนของไฟล์ [{current_idx}/{total_files}]\n")
-    
+
     return tts_filename
 
+
 def concat_audio_files(input_files, output_filename):
-    """ฟังก์ชันย่อยสำหรับรวมไฟล์เสียงด้วย FFmpeg โดยใช้ Absolute Path ทั้งหมด ป้องกันปัญหาหาไฟล์ไม่เจอ"""
+    """ฟังก์ชันย่อยสำหรับรวมไฟล์เสียงด้วย FFmpeg โดยใช้ Absolute Path ทั้งหมด"""
     if len(input_files) == 1:
         shutil.copy(input_files[0], output_filename)
         return True
@@ -181,11 +186,9 @@ def concat_audio_files(input_files, output_filename):
 
     return os.path.exists(output_filename) and os.path.getsize(output_filename) > 0
 
+
 def merge_and_cleanup_tts(tts_files, final_output_filename, folder_name):
-    """
-    รวมไฟล์เสียงอ่านข่าวโดยแบ่งทำทีละ 10 ไฟล์ 
-    (คงไฟล์เสียงอ่านข่าวไทยย่อยไว้ทั้งหมด ไม่ลบทิ้ง)
-    """
+    """รวมไฟล์เสียงอ่านข่าวโดยแบ่งทำทีละ 10 ไฟล์ (คงไฟล์เสียงอ่านข่าวไทยย่อยไว้ทั้งหมด)"""
     print(f"==================================================")
     print(f"🔗 กำลังรวมไฟล์เสียงทั้งหมด {len(tts_files)} ไฟล์ (แบ่งทำทีละ 10 ไฟล์)...")
 
@@ -193,7 +196,6 @@ def merge_and_cleanup_tts(tts_files, final_output_filename, folder_name):
         print("⚠️ ไม่มีไฟล์เสียงสำหรับรวม")
         return
 
-    # กรณีมีไฟล์เดียว ใช้ shutil.copy เพื่อไม่ให้ไฟล์ต้นทางหาย
     if len(tts_files) == 1:
         shutil.copy(tts_files[0], final_output_filename)
         print(f"✅ มีเพียงไฟล์เดียว บันทึกสำเร็จ: {final_output_filename}")
@@ -202,7 +204,6 @@ def merge_and_cleanup_tts(tts_files, final_output_filename, folder_name):
     batch_size = 10
     intermediate_files = []
 
-    # 1. แบ่งกลุ่มไฟล์ทีละ 10 ไฟล์ (ไม่ลบไฟล์ tts ย่อย)
     for i in range(0, len(tts_files), batch_size):
         batch = tts_files[i:i + batch_size]
         batch_num = (i // batch_size) + 1
@@ -216,23 +217,21 @@ def merge_and_cleanup_tts(tts_files, final_output_filename, folder_name):
         else:
             print(f"  ❌ รวมกลุ่มที่ {batch_num} ล้มเหลว!")
 
-    # 2. นำไฟล์ชั่วคราว (temp_batch_X) มารวมกันเป็นไฟล์สุดท้าย
     if not intermediate_files:
         print("❌ ไม่สามารถสร้างไฟล์ชั่วคราวได้เลย ยกเลิกการรวมไฟล์")
         return
 
     print(f"==================================================")
     print(f"🔗 กำลังรวมไฟล์กลุ่มย่อยทั้งหมด {len(intermediate_files)} ไฟล์ เป็นไฟล์สุดท้าย...")
-    
+
     if len(intermediate_files) == 1:
         shutil.move(intermediate_files[0], final_output_filename)
         print(f"✅ รวมไฟล์สำเร็จสมบูรณ์: {final_output_filename}")
     else:
         final_success = concat_audio_files(intermediate_files, final_output_filename)
-        
+
         if final_success:
             print(f"✅ รวมไฟล์สำเร็จสมบูรณ์: {final_output_filename}")
-            # ลบเฉพาะไฟล์ temp_batch ชั่วคราวทิ้ง (ไฟล์เสียงอ่านข่าวย่อยยังอยู่ครบ)
             for f in intermediate_files:
                 try:
                     os.remove(f)
@@ -242,24 +241,20 @@ def merge_and_cleanup_tts(tts_files, final_output_filename, folder_name):
         else:
             print("❌ การรวมไฟล์ขั้นสุดท้ายล้มเหลว")
 
+
 if __name__ == "__main__":
     th_time = datetime.now(ZoneInfo("Asia/Bangkok"))
     date_str = th_time.strftime('%Y%m%d_%H%M%S')
-    
-    # 📁 1. ดึงชื่อไฟล์ yml จาก GitHub Actions
-    yml_name = os.getenv("GITHUB_WORKFLOW", "CNBC_Workflow").replace(" ", "_")
-    folder_time = th_time.strftime('%H-%M') 
 
-    # 📁 2. กำหนดโครงสร้างโฟลเดอร์: สร้าง sub folder แค่ 1 ชั้น ภายใน folder "CNBC"
-    # โครงสร้างผลลัพธ์: CNBC/<yml_name>_<HH-MM>/
-    base_folder = "CNBC"
-    sub_folder_name = f"{yml_name}_{folder_time}"
-    folder_name = os.path.join(base_folder, sub_folder_name)
-    
-    # สร้างโฟลเดอร์ปลายทาง
+    # 📁 กำหนดโครงสร้างโฟลเดอร์ปลายทาง:
+    # C:\Users\cs\Google Drive Streaming\My Drive\CNBC\CC-Morning\YYYY-MM-DD
+    base_folder = r"C:\Users\cs\Google Drive Streaming\My Drive\CNBC"
+    program_folder = os.getenv("GITHUB_WORKFLOW", "CC-Morning").strip().replace(" ", "-").replace("/", "-").replace("\\", "-")
+    daily_date_folder = th_time.strftime('%Y-%m-%d')
+
+    folder_name = os.path.join(base_folder, program_folder, daily_date_folder)
     os.makedirs(folder_name, exist_ok=True)
-    print(f"📁 โฟลเดอร์ปลายทางหลัก: {base_folder}")
-    print(f"📁 โฟลเดอร์ย่อย (1 ชั้น): {folder_name}\n")
+    print(f"📁 โฟลเดอร์ปลายทาง: {folder_name}\n")
 
     main_file = os.path.join(folder_name, f"raw_cnbc_{date_str}.mp3")
 
@@ -270,7 +265,7 @@ if __name__ == "__main__":
         print(f"✅ บันทึกไฟล์หลักสำเร็จ: {main_file}")
         segment_files = split_audio(main_file, date_str, folder_name, SEGMENT_DURATION)
         total_segments = len(segment_files)
-        
+
         generated_tts_files = []
 
         for idx, seg in enumerate(segment_files, start=1):
@@ -280,11 +275,11 @@ if __name__ == "__main__":
             time.sleep(2)
 
         print("✨ ประมวลผลและแปลครบทุกไฟล์เรียบร้อยแล้ว!")
-        
+
         # รวมไฟล์เสียงอ่านข่าวไทยทั้งหมด
         if generated_tts_files:
             final_audio = os.path.join(folder_name, f"final_thai_news_{date_str}.mp3")
             merge_and_cleanup_tts(generated_tts_files, final_audio, folder_name)
-            
+
     else:
         print("❌ การบันทึกเสียงล้มเหลว")
